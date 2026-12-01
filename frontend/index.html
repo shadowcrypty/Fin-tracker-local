@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portföy Takip</title>
+<link rel="stylesheet" href="style.css">
+<script src="vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Portföy Takip</div>
+  <div class="pf-controls">
+    <select id="pfSelect" aria-label="Portföy"></select>
+    <button class="ghost" id="pfNew" title="Yeni portföy">+ Yeni</button>
+    <button class="ghost" id="pfRename" title="Yeniden adlandır">Adlandır</button>
+    <button class="ghost danger" id="pfDelete" title="Portföyü sil">Sil</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="export">
+    <a class="ghost" id="exportXlsx" href="#">Excel</a>
+    <a class="ghost" id="exportCsv" href="#">CSV</a>
+  </div>
+</header>
+
+<main>
+  <section class="summary">
+    <div class="tile big"><span>Toplam Değer</span><b id="sValue">–</b><small class="sub" id="sEquity"></small></div>
+    <div class="tile budget" id="budgetTile">
+      <span>Serbest Bütçe <button class="link" id="budgetEdit">Bütçe belirle</button></span>
+      <b id="sCash">Limit yok</b>
+      <div class="bar" id="budgetBar" hidden><i></i></div>
+      <small class="sub" id="sBudget"></small>
+    </div>
+    <div class="tile"><span>Bugün</span><b id="sToday">–</b></div>
+    <div class="tile"><span>Toplam K/Z (açık)</span><b id="sTotal">–</b></div>
+    <div class="tile"><span>Gerçekleşen K/Z</span><b id="sRealized">–</b></div>
+    <div class="tile"><span>Maliyet</span><b id="sCost">–</b></div>
+    <div class="tile"><span>Tahmini Yıllık Temettü</span><b id="sIncome">–</b></div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart-main">
+      <div class="card-head">
+        <h2>Genel Durum</h2>
+        <div class="seg" id="rangeSeg">
+          <button data-r="1M">1A</button><button data-r="3M">3A</button><button data-r="YTD">YB</button>
+          <button data-r="1Y">1Y</button><button data-r="ALL" class="on">Tümü</button>
+        </div>
+        <div class="seg" id="modeSeg">
+          <button data-m="value" class="on">Değer</button><button data-m="pnl">K/Z</button>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="lineChart"></canvas></div>
+      <p class="empty" id="lineEmpty" hidden>Grafik için önce bir işlem ekle.</p>
+      <div class="compare-bar">
+        <span class="muted">Karşılaştır:</span>
+        <div class="chips" id="compareChips"></div>
+        <button class="add-btn" id="compareAdd" title="Karşılaştırılacak hisse ekle" aria-label="Karşılaştırılacak hisse ekle">+</button>
+      </div>
+    </div>
+    <div class="card chart-side">
+      <div class="card-head"><h2>Dağılım</h2></div>
+      <div class="chart-box"><canvas id="pieChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="tabs">
+        <button data-tab="holdings" class="on">Pozisyonlar</button>
+        <button data-tab="txs">İşlemler</button>
+      </div>
+      <span class="muted" id="asOf"></span>
+      <button class="ghost" id="refresh">Yenile</button>
+      <button class="primary" id="tradeOpen">+ Alım / Satım</button>
+    </div>
+    <div class="table-wrap" id="tabHoldings">
+      <table id="holdings">
+        <thead><tr>
+          <th data-k="symbol" class="l">Sembol</th>
+          <th data-k="price">Fiyat</th>
+          <th data-k="change">Değişim</th>
+          <th data-k="change_pct">Değişim %</th>
+          <th data-k="weight">Ağırlık</th>
+          <th data-k="shares">Adet</th>
+          <th data-k="avg_cost">Ort. Maliyet</th>
+          <th data-k="todays_gain">Bugünkü K/Z</th>
+          <th data-k="est_annual_income">Yıllık Temettü</th>
+          <th data-k="total_change">Toplam K/Z</th>
+          <th data-k="total_change_pct">Toplam K/Z %</th>
+          <th data-k="value">Değer</th>
+          <th class="act-col"><span class="sr">İşlem</span></th>
+        </tr></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+      <p class="empty" id="holdEmpty" hidden>Henüz açık pozisyon yok. Sağ üstten <b>+ Alım / Satım</b> ile başla.</p>
+    </div>
+    <div class="table-wrap" id="tabTxs" hidden>
+      <table id="txs">
+        <thead><tr>
+          <th class="l">Tarih</th><th class="l">Tip</th><th class="l">Sembol</th><th>Adet</th><th>Fiyat</th>
+          <th>Komisyon</th><th>Tutar</th><th class="l">Not</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty" id="txEmpty" hidden>İşlem yok.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="tradeDlg">
+  <form id="tradeForm" method="dialog">
+    <h2 id="tradeTitle">Yeni İşlem</h2>
+    <div class="seg wide" id="typeSeg">
+      <button type="button" data-t="BUY" class="on buy">Al</button>
+      <button type="button" data-t="SELL" class="sell">Sat</button>
+    </div>
+    <div class="grid">
+      <label class="sym-field">Sembol
+        <input name="symbol" required autocomplete="off" spellcheck="false" placeholder="AAPL veya şirket adı" maxlength="40"
+               role="combobox" aria-autocomplete="list" aria-controls="symList" aria-expanded="false">
+        <ul class="sym-list" id="symList" role="listbox" hidden></ul>
+        <small class="sym-name" id="symName"></small>
+      </label>
+      <label>Piyasa<select name="market" id="marketSel"></select></label>
+      <label>Tarih<input name="trade_date" type="date" required></label>
+      <div class="qty-field">
+        <div class="seg mini" id="qtyModeSeg" role="group" aria-label="Miktar türü">
+          <button type="button" data-m="qty" class="on">Adet</button><button type="button" data-m="amount">Tutar ($)</button>
+        </div>
+        <input name="quantity" type="number" step="any" min="0" required placeholder="0" aria-label="Adet">
+        <input name="amount" type="number" step="any" min="0" placeholder="0.00" aria-label="Tutar" hidden>
+        <small class="sym-name" id="qtyConv"></small>
+      </div>
+      <label class="price-field">Fiyat
+        <span class="with-btn"><input name="price" type="number" step="any" min="0" required placeholder="0.00">
+        <button type="button" class="ghost" id="fetchPrice" title="Güncel fiyatı getir">Güncel</button></span>
+      </label>
+      <label>Komisyon<input name="fee" type="number" step="any" min="0" value="0"></label>
+      <label class="full">Not<input name="note" maxlength="200" placeholder="isteğe bağlı"></label>
+    </div>
+    <p class="hint" id="tradeHint"></p>
+    <p class="hint" id="budgetHint"></p>
+    <div class="total-line"><span>Tutar</span><b id="tradeTotal">0,00</b></div>
+    <p class="error" id="tradeErr"></p>
+    <div class="actions">
+      <button type="button" class="ghost" id="tradeCancel">Vazgeç</button>
+      <button type="submit" class="primary" id="tradeSubmit">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="compareDlg">
+  <form method="dialog" id="compareForm">
+    <h2>Karşılaştırmaya Ekle</h2>
+    <label class="sym-field cmp-field">Hisse / ETF
+      <input id="compareInput" autocomplete="off" spellcheck="false" placeholder="SPY, QQQ veya şirket adı" maxlength="40"
+             role="combobox" aria-autocomplete="list" aria-controls="compareList" aria-expanded="false">
+      <ul class="sym-list" id="compareList" role="listbox" hidden></ul>
+    </label>
+    <div class="quick">
+      <span class="muted">Hızlı:</span>
+      <button type="button" data-q="SPY" data-n="S&amp;P 500">S&amp;P 500</button>
+      <button type="button" data-q="QQQ" data-n="Nasdaq 100">Nasdaq 100</button>
+      <button type="button" data-q="DIA" data-n="Dow Jones">Dow Jones</button>
+      <button type="button" data-q="IWM" data-n="Russell 2000">Russell 2000</button>
+      <button type="button" data-q="GLD" data-n="Altın">Altın</button>
+    </div>
+    <div class="chips" id="compareDlgChips"></div>
+    <div class="actions"><button type="button" class="primary" id="compareDone">Tamam</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
